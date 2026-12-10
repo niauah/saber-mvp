@@ -1,0 +1,4 @@
+pitchers_*.csv
+__pycache__/
+.env
+data/
