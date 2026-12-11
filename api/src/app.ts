@@ -68,9 +68,9 @@ export function buildApp(pool: Pool) {
     async (req) => {
       const { sort, min_ip, limit } = req.query;
       const { rows } = await pool.query<{
-        player_id: string; name: string; team_no: string; ip: number; era: number; fip: number;
+        player_id: string; name: string; team_no: string; ip: number; era: number; fip: number; xfip: number | null;
       }>(
-        `SELECT player_id, name, team_no, ip::float8 AS ip, era::float8 AS era, fip::float8 AS fip
+        `SELECT player_id, name, team_no, ip::float8 AS ip, era::float8 AS era, fip::float8 AS fip, xfip::float8 AS xfip
          FROM pitcher_metrics
          WHERE season = $1 AND ip >= $2
          ORDER BY ${SORT_COLUMN[sort]}, player_id
@@ -83,9 +83,9 @@ export function buildApp(pool: Pool) {
 
   app.get<{ Params: { id: string } }>("/pitchers/:id", async (req, reply) => {
     const { rows } = await pool.query<{
-      player_id: string; name: string; season: number; team_no: string; ip: number; era: number; fip: number;
+      player_id: string; name: string; season: number; team_no: string; ip: number; era: number; fip: number; xfip: number | null;
     }>(
-      `SELECT player_id, name, season, team_no, ip::float8 AS ip, era::float8 AS era, fip::float8 AS fip
+      `SELECT player_id, name, season, team_no, ip::float8 AS ip, era::float8 AS era, fip::float8 AS fip, xfip::float8 AS xfip
        FROM pitcher_metrics
        WHERE player_id = $1
        ORDER BY season`,
@@ -96,7 +96,7 @@ export function buildApp(pool: Pool) {
     return {
       player_id: first.player_id,
       name: first.name,
-      seasons: rows.map(({ season, team_no, ip, era, fip }) => ({ season, team_no, ip, era, fip })),
+      seasons: rows.map(({ season, team_no, ip, era, fip, xfip }) => ({ season, team_no, ip, era, fip, xfip })),
     };
   });
 

@@ -46,3 +46,14 @@ def test_fip_matches_site_fip_for_three_or_more_innings(conn):
     assert rows
     bad = [(n, s, float(f), float(o)) for n, s, f, o in rows if abs(f - o) >= 0.001]
     assert not bad, bad
+
+
+def test_league_xfip_equals_league_era(conn):
+    # Expected HRs add up to the league's actual HRs, so the FIP constant carries over.
+    for season in seasons(conn):
+        (v,) = conn.execute(
+            """SELECT sum(m.xfip * m.ip) / sum(m.ip) - c.lg_era
+               FROM pitcher_metrics m JOIN league_constants c USING (season)
+               WHERE season = %s AND m.xfip IS NOT NULL GROUP BY c.lg_era""", (season,)
+        ).fetchone()
+        assert abs(float(v)) < 0.01, (season, v)
