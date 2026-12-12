@@ -49,7 +49,7 @@ export function buildApp(pool: Pool) {
 
   app.get<{
     Params: { season: number };
-    Querystring: { sort: keyof typeof SORT_COLUMN; min_ip: number; limit: number };
+    Querystring: { sort: keyof typeof SORT_COLUMN; min_ip: number; limit: number; name?: string };
   }>(
     "/seasons/:season/pitchers",
     {
@@ -61,21 +61,23 @@ export function buildApp(pool: Pool) {
             sort: { type: "string", enum: Object.keys(SORT_COLUMN), default: "fip" },
             min_ip: { type: "number", minimum: 0, default: 0 },
             limit: { type: "integer", minimum: 1, default: 20 },
+            name: { type: "string" },
           },
         },
       },
     },
     async (req) => {
-      const { sort, min_ip, limit } = req.query;
+      const { sort, min_ip, limit, name } = req.query;
       const { rows } = await pool.query<{
         player_id: string; name: string; team_no: string; ip: number; era: number; fip: number; xfip: number | null;
       }>(
         `SELECT player_id, name, team_no, ip::float8 AS ip, era::float8 AS era, fip::float8 AS fip, xfip::float8 AS xfip
          FROM pitcher_metrics
          WHERE season = $1 AND ip >= $2
+           AND ($4::text IS NULL OR strpos(name, $4) > 0)
          ORDER BY ${SORT_COLUMN[sort]}, player_id
          LIMIT $3`,
-        [req.params.season, min_ip, limit],
+        [req.params.season, min_ip, limit, name ?? null],
       );
       return rows;
     },
