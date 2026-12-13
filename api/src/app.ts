@@ -8,8 +8,8 @@ const MAX_LIMIT = 10_000;
 // Metrics are rounded for output only; views and sorting keep full precision.
 const METRICS = ["ip", "era", "fip", "xfip"].map((c) => `round(m.${c}::numeric, 3)::float8 AS ${c}`).join(", ");
 
-export function buildApp(pool: Pool) {
-  const app = Fastify({ logger: true });
+export function buildApp(pool: Pool, { logger = true } = {}) {
+  const app = Fastify({ logger });
 
   // When the app closes, release the pool's connections too.
   app.addHook("onClose", async () => {

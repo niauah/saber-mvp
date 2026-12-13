@@ -102,6 +102,8 @@ xFIP 使用的飛球數，由官網提供的滾地、平飛、飛球**百分比*
 
 百分比換算的邏輯另有單元測試（`etl/test_parse.py`）。
 
+API 測試在 `api/test/app.test.ts`，涵蓋參數驗證、錯誤回應和各端點的查詢結果。
+
 ### 已知限制
 
 - 資料只有 2026 一個球季，是抓取當下的快照，沒有排程更新。
@@ -139,6 +141,8 @@ python3 -m etl.load --season 2026
 python3 -m pytest                 # 未設定 DATABASE_URL 時略過資料庫測試
 
 curl "http://127.0.0.1:3000/seasons/2026/pitchers?limit=3"
+
+cd api && npm ci && npm test      # API 測試（需要 Node.js 22）
 ```
 
 ## 部署（GCP）
