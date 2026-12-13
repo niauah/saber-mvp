@@ -2,7 +2,7 @@
 
 這個專案抓取中華職棒官網的投手成績、計算 FIP 與 xFIP，再以 REST API 提供。目前收錄 **2026 年一軍例行賽**的 181 位投手。
 
-線上服務：<https://cpbl-api-585992457805.asia-east1.run.app>
+線上服務範例（投球局數 50 以上、FIP 最低的 5 位投手）：<https://cpbl-api-585992457805.asia-east1.run.app/seasons/2026/pitchers?min_ip=50&limit=5>
 
 ## API
 
