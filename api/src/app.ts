@@ -1,6 +1,13 @@
 import Fastify, { type FastifyError } from "fastify";
 import type { Pool } from "pg";
 
+// Upper bounds keep absurd values from overflowing in the database (which would be a 500).
+const SEASON = { type: "integer", minimum: 0, maximum: 9999 };
+const MAX_LIMIT = 10_000;
+
+// Metrics are rounded for output only; views and sorting keep full precision.
+const METRICS = ["ip", "era", "fip", "xfip"].map((c) => `round(m.${c}::numeric, 3)::float8 AS ${c}`).join(", ");
+
 export function buildApp(pool: Pool) {
   const app = Fastify({ logger: true });
 
@@ -31,10 +38,10 @@ export function buildApp(pool: Pool) {
 
   app.get<{ Params: { season: number } }>(
     "/seasons/:season/constants",
-    { schema: { params: { type: "object", properties: { season: { type: "integer" } } } } },
+    { schema: { params: { type: "object", properties: { season: SEASON } } } },
     async (req, reply) => {
       const { rows } = await pool.query<{ season: number; lg_era: number; fip_constant: number }>(
-        "SELECT season, lg_era::float8 AS lg_era, fip_constant::float8 AS fip_constant FROM league_constants WHERE season = $1",
+        "SELECT season, round(lg_era::numeric, 3)::float8 AS lg_era, round(fip_constant::numeric, 3)::float8 AS fip_constant FROM league_constants WHERE season = $1",
         [req.params.season],
       );
       const row = rows[0];
@@ -54,13 +61,13 @@ export function buildApp(pool: Pool) {
     "/seasons/:season/pitchers",
     {
       schema: {
-        params: { type: "object", properties: { season: { type: "integer" } } },
+        params: { type: "object", properties: { season: SEASON } },
         querystring: {
           type: "object",
           properties: {
             sort: { type: "string", enum: Object.keys(SORT_COLUMN), default: "fip" },
             min_ip: { type: "number", minimum: 0, default: 0 },
-            limit: { type: "integer", minimum: 1, default: 20 },
+            limit: { type: "integer", minimum: 1, maximum: MAX_LIMIT, default: 20 },
             name: { type: "string" },
           },
         },
@@ -69,13 +76,14 @@ export function buildApp(pool: Pool) {
     async (req) => {
       const { sort, min_ip, limit, name } = req.query;
       const { rows } = await pool.query<{
-        player_id: string; name: string; team_no: string; ip: number; era: number; fip: number; xfip: number | null;
+        player_id: string; name: string; team_no: string; team_name: string; ip: number; era: number; fip: number; xfip: number | null;
       }>(
-        `SELECT player_id, name, team_no, ip::float8 AS ip, era::float8 AS era, fip::float8 AS fip, xfip::float8 AS xfip
-         FROM pitcher_metrics
-         WHERE season = $1 AND ip >= $2
-           AND ($4::text IS NULL OR strpos(name, $4) > 0)
-         ORDER BY ${SORT_COLUMN[sort]}, player_id
+        `SELECT m.player_id, m.name, m.team_no, t.name AS team_name, ${METRICS}
+         FROM pitcher_metrics m
+         JOIN teams t USING (team_no)
+         WHERE m.season = $1 AND m.ip >= $2
+           AND ($4::text IS NULL OR strpos(m.name, $4) > 0)
+         ORDER BY m.${SORT_COLUMN[sort]}, m.player_id
          LIMIT $3`,
         [req.params.season, min_ip, limit, name ?? null],
       );
@@ -85,12 +93,13 @@ export function buildApp(pool: Pool) {
 
   app.get<{ Params: { id: string } }>("/pitchers/:id", async (req, reply) => {
     const { rows } = await pool.query<{
-      player_id: string; name: string; season: number; team_no: string; ip: number; era: number; fip: number; xfip: number | null;
+      player_id: string; name: string; season: number; team_no: string; team_name: string; ip: number; era: number; fip: number; xfip: number | null;
     }>(
-      `SELECT player_id, name, season, team_no, ip::float8 AS ip, era::float8 AS era, fip::float8 AS fip, xfip::float8 AS xfip
-       FROM pitcher_metrics
-       WHERE player_id = $1
-       ORDER BY season`,
+      `SELECT m.player_id, m.name, m.season, m.team_no, t.name AS team_name, ${METRICS}
+       FROM pitcher_metrics m
+       JOIN teams t USING (team_no)
+       WHERE m.player_id = $1
+       ORDER BY m.season`,
       [req.params.id],
     );
     const first = rows[0];
@@ -98,7 +107,7 @@ export function buildApp(pool: Pool) {
     return {
       player_id: first.player_id,
       name: first.name,
-      seasons: rows.map(({ season, team_no, ip, era, fip, xfip }) => ({ season, team_no, ip, era, fip, xfip })),
+      seasons: rows.map(({ player_id, name, ...stats }) => stats),
     };
   });
 
